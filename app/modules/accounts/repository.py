@@ -760,16 +760,21 @@ class AccountsRepository:
             await self._session.commit()
             return updated_id is not None
 
-    async def update_security_work_authorized(self, account_id: str, enabled: bool) -> bool:
+    async def update_settings(
+        self, account_id: str, *, security_work_authorized: bool | None, allowed_models: list[str] | None
+    ) -> bool:
+        statement = update(Account)
+        if security_work_authorized is not None:
+            statement = statement.values(security_work_authorized=security_work_authorized)
+        if allowed_models is not None:
+            statement = statement.values(allowed_models=allowed_models or None)
         async with sqlite_writer_section():
             result = await self._session.execute(
-                update(Account)
-                .where(Account.id == account_id)
+                statement.where(Account.id == account_id)
                 # Marked-for-deletion rows are gone from the operator's
                 # perspective: ID-based mutations must report not-found, as the
                 # synchronous delete did once the row was removed.
                 .where(Account.delete_requested_at.is_(None))
-                .values(security_work_authorized=enabled)
                 .returning(Account.id)
             )
             await self._session.commit()

@@ -33,6 +33,7 @@ from app.db.models import Account, AccountStatus
 from app.modules.accounts.auth_manager import AuthManager
 from app.modules.accounts.repository import AccountsRepository
 from app.modules.cache_isolation_probe.prefix import PROBE_INSTRUCTIONS, PROBE_QUESTION
+from app.modules.proxy.request_policy import model_is_allowed
 
 CACHE_PROBE_HEADER = "x-codex-lb-cache-isolation-probe"
 CACHE_PROBE_USER_AGENT = "codex-lb-cache-isolation-probe"
@@ -101,6 +102,14 @@ class CacheProbeSender:
                 latency_ms=_elapsed_ms(started),
                 error_code="account_not_active",
                 error_message=f"Account is not active ({status})",
+            )
+
+        if not model_is_allowed(account.allowed_models, model):
+            return ProbeSendResult(
+                ok=False,
+                latency_ms=_elapsed_ms(started),
+                error_code="account_model_not_allowed",
+                error_message=f"Model '{model}' is not allowed for this account",
             )
 
         try:

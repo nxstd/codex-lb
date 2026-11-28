@@ -262,6 +262,7 @@
   "apiKeys.limitWindows.daily": "Daily",
   "apiKeys.limitWindows.monthly": "Monthly",
   "apiKeys.limitWindows.weekly": "Weekly",
+  "apiKeys.modelSelect.remove": "Remove {{model}}",
   "apiKeys.modelSelect.all": "All models",
   "apiKeys.modelSelect.empty": "No models found",
   "apiKeys.modelSelect.loading": "Loading",

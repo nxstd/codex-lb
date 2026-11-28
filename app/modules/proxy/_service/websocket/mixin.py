@@ -460,6 +460,7 @@ from app.modules.proxy._service.websocket.helpers import (
     _wrapped_websocket_error_event,
 )
 from app.modules.proxy._service.websocket.protocol import _WebSocketServiceProtocol
+from app.modules.proxy.account_cache import get_routing_availability_cache
 from app.modules.proxy.affinity import (
     _AffinityPolicy,
     _is_synthesized_turn_state,
@@ -505,6 +506,7 @@ from app.modules.proxy.request_policy import (
     apply_api_key_enforcement,
     apply_enforced_service_tier_model_fallback,
     model_alias_requests_fast_mode,
+    model_is_allowed,
     normalize_responses_request_payload,
     openai_client_payload_error,
     openai_invalid_payload_error,
@@ -2513,7 +2515,10 @@ class _WebSocketMixin:
                     and account is not None
                 ):
                     required_owner_id = request_state.preferred_account_id
-                    if required_owner_id is not None and required_owner_id != account.id:
+                    model_allowed = model_is_allowed(
+                        get_routing_availability_cache().allowed_models_for(account), request_state.model
+                    )
+                    if not model_allowed or (required_owner_id is not None and required_owner_id != account.id):
                         async with pending_lock:
                             owner_switch_blocked = _websocket_owner_switch_has_other_pending_requests(
                                 request_state, pending_requests

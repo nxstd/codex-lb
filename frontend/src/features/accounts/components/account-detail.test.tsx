@@ -16,7 +16,8 @@ describe("AccountDetail", () => {
   it("lets operators change account routing policy", async () => {
     const user = userEvent.setup();
     const onRoutingPolicyChange = vi.fn();
-    const account = createAccountSummary({ routingPolicy: "normal" });
+    const onAllowedModelsChange = vi.fn();
+    const account = createAccountSummary({ routingPolicy: "normal", allowedModels: ["gpt-5.4-mini"] });
 
     renderWithClient(
       <AccountDetail
@@ -32,6 +33,7 @@ describe("AccountDetail", () => {
         onExportAuth={vi.fn()}
         onResetCredit={vi.fn()}
         onLimitWarmupChange={vi.fn()}
+        onAllowedModelsChange={onAllowedModelsChange}
         onRoutingPolicyChange={onRoutingPolicyChange}
         onSecurityWorkAuthorizedChange={vi.fn()}
       />,
@@ -41,6 +43,9 @@ describe("AccountDetail", () => {
     await user.click(await screen.findByRole("option", { name: "Preserve" }));
 
     expect(onRoutingPolicyChange).toHaveBeenCalledWith(account.accountId, "preserve");
+    await user.click(screen.getByRole("button", { name: "Remove gpt-5.4-mini" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onAllowedModelsChange).toHaveBeenCalledWith(account.accountId, null);
   });
 
   it("disables alias and proxy binding controls for read-only guests", () => {

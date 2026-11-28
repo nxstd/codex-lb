@@ -200,6 +200,7 @@ class _TranscribeMixin:
                 prefer_earlier_reset_window=_prefer_earlier_reset_window(settings),
                 routing_strategy=routing_strategy,
                 model=None,
+                account_policy_model=transcribe_model,
             )
             account = selection.account
             if not account:
@@ -265,6 +266,7 @@ class _TranscribeMixin:
                     prefer_earlier_reset_accounts=prefer_earlier_reset,
                     routing_strategy=routing_strategy,
                     model=None,
+                    account_policy_model=transcribe_model,
                     exclude_account_ids=excluded_account_ids,
                 )
 
@@ -368,6 +370,7 @@ class _TranscribeMixin:
                             prefer_earlier_reset_window=_prefer_earlier_reset_window(settings),
                             routing_strategy=routing_strategy,
                             model=None,
+                            account_policy_model=transcribe_model,
                             exclude_account_ids={account.id},
                         )
                         if selection.account is not None:

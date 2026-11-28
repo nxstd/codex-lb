@@ -178,3 +178,9 @@ short windows, or evaluated for a quota the plan does not have.
 Settlement is discarded if newer replica-local runtime activity arrives while
 that snapshot is loading, preventing an older probe success from clearing a
 later failure.
+
+## Account model restrictions
+
+Choose **Accounts → Allowed models** to reserve a subscription for specific workloads. For example, an account restricted to `gpt-5.4-mini` can share a pool with an unrestricted account. Requests for another model can use the unrestricted account when ownership permits. A request pinned to an ineligible account fails before dispatch.
+
+The picker uses the API key catalog. Restrictions intersect with key permissions and upstream capabilities. Image requests use their public image model, and subscription transcription uses `gpt-4o-transcribe`. Clearing the selection restores the default for newly imported and existing accounts. See the [routing requirements](spec.md).

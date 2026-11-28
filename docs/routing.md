@@ -17,6 +17,10 @@ For low-volume, policy-compliant personal use, start with **Capacity weighted** 
 
 Change the strategy live in the dashboard under **Settings → Routing** — no restart required.
 
+## Allowed models per account
+
+Open **Accounts**, choose an account, then select **Allowed models** and save. Choose **All models** to clear the restriction. For example, an account restricted to `gpt-5.4-mini` can only serve requests for that model and its recognized aliases. API key permissions and the account's upstream entitlements still apply. [Account routing specification](../openspec/specs/account-routing/)
+
 ## Inspect affinity decisions
 
 Request logs record `sticky_key_source`, `sticky_kind`, and `sticky_key_hash` for Responses and compact traffic without enabling trace logs. Callers with `conversations:read` permission can read them as `stickyKeySource`, `stickyKind`, and `stickyKeyHash` through `GET /api/request-logs`. Responses without that permission hide these fields.

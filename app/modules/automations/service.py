@@ -40,7 +40,7 @@ from app.modules.automations.repository import (
 )
 from app.modules.proxy.account_cache import get_account_selection_cache, mark_account_routing_unavailable
 from app.modules.proxy.helpers import _header_account_id
-from app.modules.proxy.request_policy import resolve_wire_reasoning_effort
+from app.modules.proxy.request_policy import model_is_allowed, resolve_wire_reasoning_effort
 from app.modules.request_logs.repository import RequestLogsRepository
 
 AUTOMATION_SCHEDULE_DAILY = "daily"
@@ -1190,6 +1190,11 @@ class AutomationsService:
                 account,
                 include_paused_accounts=include_paused_accounts,
             ):
+                continue
+
+            if not model_is_allowed(account.allowed_models, run_model):
+                last_error_code = "account_model_not_allowed"
+                last_error_message = f"Model '{run_model}' is not allowed for this account"
                 continue
 
             try:

@@ -1,5 +1,9 @@
 # Docker
 
+## Account model allowlist build
+
+Pull the patched image with `docker pull ghcr.io/nxstd/codex-lb:account-model-allowlists`. Use that image in the run command below. The package also provides `sha-<full-commit>` tags for pinned deployments on AMD64 and ARM64. [Release automation specification](../../openspec/specs/release-automation/)
+
 ## Basic run
 
 ```bash

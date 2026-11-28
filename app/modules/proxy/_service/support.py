@@ -40,6 +40,7 @@ from app.modules.api_keys.service import (
     ApiKeyRequestUsageBudget,
     ApiKeyUsageReservationData,
 )
+from app.modules.proxy.account_cache import get_routing_availability_cache
 from app.modules.proxy.affinity import _AffinityPolicy
 from app.modules.proxy.affinity_observation import AffinityObservation
 from app.modules.proxy.helpers import _normalize_error_code, _parse_openai_error
@@ -48,6 +49,7 @@ from app.modules.proxy.load_balancer import (
     AccountSelection,
     CatalogOmissionQuotaAdmission,
 )
+from app.modules.proxy.request_policy import model_is_allowed
 from app.modules.proxy.tool_call_dedupe import ToolCallDedupeKey
 from app.modules.proxy.work_admission import AdmissionLease
 
@@ -1481,6 +1483,9 @@ def _http_bridge_session_supports_service_tier(
 ) -> bool:
     if request_model is None:
         return True
+
+    if not model_is_allowed(get_routing_availability_cache().allowed_models_for(session.account), request_model):
+        return False
 
     registry = get_model_registry()
     # Mirror select_account: only apply model-account filtering when the model has

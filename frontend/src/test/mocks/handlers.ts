@@ -1146,8 +1146,10 @@ export const handlers = [
       );
     }
     const payload = (await request.json()) as {
+      allowedModels?: string[] | null;
       securityWorkAuthorized?: boolean;
     };
+    if (payload.allowedModels !== undefined) account.allowedModels = payload.allowedModels;
     if (typeof payload.securityWorkAuthorized === "boolean") {
       account.securityWorkAuthorized = payload.securityWorkAuthorized;
     }

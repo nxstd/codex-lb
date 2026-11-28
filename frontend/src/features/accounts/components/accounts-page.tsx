@@ -237,6 +237,7 @@ export function AccountsPage() {
                 routingPolicy,
               })
             }
+            onAllowedModelsChange={(accountId, allowedModels) => updateMutation.mutate({ accountId, allowedModels })}
             onSecurityWorkAuthorizedChange={(accountId, enabled) =>
               void updateMutation.mutateAsync({
                 accountId,

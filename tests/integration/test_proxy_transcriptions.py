@@ -445,6 +445,18 @@ async def test_v1_audio_transcriptions_rejects_unsupported_model(async_client):
 @pytest.mark.asyncio
 async def test_v1_audio_transcriptions_forwards_prompt(async_client, monkeypatch):
     await _import_account(async_client, "acc_transcribe_v1", "v1-transcribe@example.com")
+    account_id = (await async_client.get("/api/accounts")).json()["accounts"][0]["accountId"]
+    patched = await async_client.patch(f"/api/accounts/{account_id}", json={"allowedModels": ["text-only"]})
+    assert patched.status_code == 200
+    denied = await async_client.post(
+        "/v1/audio/transcriptions",
+        data={"model": "gpt-4o-transcribe"},
+        files={"file": ("voice.wav", b"audio", "audio/wav")},
+    )
+    assert denied.status_code == 503
+    assert denied.json()["error"]["code"] == "no_accounts"
+    patched = await async_client.patch(f"/api/accounts/{account_id}", json={"allowedModels": ["gpt-4o-transcribe"]})
+    assert patched.status_code == 200
     captured: dict[str, object] = {}
 
     async def fake_transcribe(

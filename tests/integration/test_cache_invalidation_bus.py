@@ -46,6 +46,7 @@ from app.core.metrics.prometheus import (
 from app.db.models import Account, AccountStatus, CacheInvalidation
 from app.db.session import SessionLocal, engine
 from app.modules.proxy._service.http_bridge.helpers import _http_bridge_session_account_active
+from app.modules.proxy._service.support import _http_bridge_session_supports_service_tier
 from app.modules.proxy.account_cache import (
     AccountSelectionCache,
     RoutingAvailabilityCache,
@@ -119,6 +120,26 @@ def _make_replica_b_routing() -> tuple[RoutingAvailabilityCache, CacheInvalidati
     poller = CacheInvalidationPoller(SessionLocal)
     poller.on_invalidation(NAMESPACE_ACCOUNT_ROUTING, cache.refresh_from_db)
     return cache, poller
+
+
+@pytest.mark.asyncio
+async def test_account_model_edit_reaches_existing_peer_bridge(async_client, db_setup, monkeypatch):
+    account_id = "acct-bus-model-policy"
+    await _insert_account(account_id)
+    stale_session = _fake_bridge_session(_make_account(account_id))
+    peer, poller = _make_replica_b_routing()
+    await peer.refresh_from_db()
+    await poller._poll_once()
+
+    response = await async_client.patch(f"/api/accounts/{account_id}", json={"allowedModels": ["gpt-5.4-mini"]})
+    assert response.status_code == 200
+    await poller._poll_once()
+
+    monkeypatch.setattr("app.modules.proxy._service.support.get_routing_availability_cache", lambda: peer)
+    assert not _http_bridge_session_supports_service_tier(
+        stale_session, request_model="custom-model", request_service_tier=None
+    )
+    assert peer.allowed_models_for(stale_session.account) == ["gpt-5.4-mini"]
 
 
 @pytest.mark.asyncio

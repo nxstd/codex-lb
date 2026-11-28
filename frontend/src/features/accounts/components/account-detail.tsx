@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { usePrivacyStore } from "@/hooks/use-privacy";
+import { ModelMultiSelect } from "@/features/api-keys/components/model-multi-select";
 import { AccountActions } from "@/features/accounts/components/account-actions";
 import { AccountProxyBinding } from "@/features/accounts/components/account-proxy-binding";
 import { AccountTokenInfo } from "@/features/accounts/components/account-token-info";
@@ -45,6 +46,7 @@ export type AccountDetailProps = {
     accountId: string,
     routingPolicy: AccountRoutingPolicy,
   ) => void;
+  onAllowedModelsChange?: (accountId: string, models: string[] | null) => void;
   onSecurityWorkAuthorizedChange: (accountId: string, enabled: boolean) => void;
   upstreamProxyAdmin?: UpstreamProxyAdmin | null;
   onProxyBindingSave?: (accountId: string, payload: AccountProxyBindingRequest) => Promise<unknown>;
@@ -71,6 +73,7 @@ export function AccountDetail({
   showResetCreditExpiryBadge = true,
   onLimitWarmupChange,
   onRoutingPolicyChange,
+  onAllowedModelsChange,
   onSecurityWorkAuthorizedChange,
   upstreamProxyAdmin = null,
   onProxyBindingSave,
@@ -162,6 +165,14 @@ export function AccountDetail({
           onTestEndpoint={onProxyEndpointTest}
         />
       ) : null}
+      {onAllowedModelsChange ? (
+        <AccountModelSettings
+          key={JSON.stringify([account.accountId, account.allowedModels])}
+          value={account.allowedModels ?? []}
+          disabled={busy || readOnly}
+          onSave={(models) => onAllowedModelsChange(account.accountId, models.length ? models : null)}
+        />
+      ) : null}
       <AccountUsagePanel
         account={account}
         trends={trends}
@@ -189,6 +200,25 @@ export function AccountDetail({
         onSecurityWorkAuthorizedChange={onSecurityWorkAuthorizedChange}
       />
     </div>
+  );
+}
+
+function AccountModelSettings({ value, disabled, onSave }: {
+  value: string[];
+  disabled: boolean;
+  onSave: (models: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState(value);
+  const changed = draft.length !== value.length || draft.some((model) => !value.includes(model));
+  return (
+    <fieldset disabled={disabled} className="space-y-2">
+      <legend className="text-sm font-medium">{t("apiKeys.form.allowedModels")}</legend>
+      <ModelMultiSelect value={draft} onChange={setDraft} disabled={disabled} />
+      {changed && (
+        <Button size="sm" type="button" onClick={() => onSave(draft)}>{t("common.actions.save")}</Button>
+      )}
+    </fieldset>
   );
 }
 

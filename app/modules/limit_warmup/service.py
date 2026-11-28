@@ -24,6 +24,7 @@ from app.core.utils.time import naive_utc_to_epoch, utcnow
 from app.db.models import Account, AccountLimitWarmup, AccountStatus, DashboardSettings, UsageHistory
 from app.modules.accounts.auth_manager import AuthManager
 from app.modules.accounts.repository import AccountsRepository
+from app.modules.proxy.request_policy import model_is_allowed
 from app.modules.usage.mappers import usage_history_to_window_row
 
 logger = logging.getLogger(__name__)
@@ -545,11 +546,11 @@ class LimitWarmupService:
     def _resolve_model(self, configured_model: str, account: Account) -> str | None:
         normalized = configured_model.strip()
         if normalized and normalized.lower() != "auto":
-            return normalized
+            return normalized if model_is_allowed(account.allowed_models, normalized) else None
 
         candidates: list[tuple[float, str]] = []
         for model in get_model_registry().get_models_with_fallback().values():
-            if not model.supported_in_api:
+            if not model.supported_in_api or not model_is_allowed(account.allowed_models, model.slug):
                 continue
             if model.input_modalities and "text" not in {modality.lower() for modality in model.input_modalities}:
                 continue

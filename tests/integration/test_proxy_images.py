@@ -307,6 +307,9 @@ async def test_images_generations_no_accounts_returns_5xx(async_client):
 @pytest.mark.asyncio
 async def test_images_generations_returns_envelope_on_success(async_client, monkeypatch, caplog):
     await _import_account(async_client, "acc_images_basic", "img-basic@example.com")
+    account_id = (await async_client.get("/api/accounts")).json()["accounts"][0]["accountId"]
+    patched = await async_client.patch(f"/api/accounts/{account_id}", json={"allowedModels": ["gpt-image-2"]})
+    assert patched.status_code == 200
 
     captured: dict[str, object] = {}
 

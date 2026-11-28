@@ -182,6 +182,51 @@ async def test_proxy_responses_no_accounts(async_client):
 
 
 @pytest.mark.asyncio
+async def test_account_model_allowlists_route_and_clear(async_client, monkeypatch):
+    ids = []
+    for name in ("model_a", "model_b"):
+        auth_json = _make_auth_json(name, f"{name}@example.com")
+        imported = await async_client.post(
+            "/api/accounts/import", files={"auth_json": ("auth.json", json.dumps(auth_json), "application/json")}
+        )
+        assert imported.status_code == 200
+        ids.append(imported.json()["accountId"])
+
+    async def patch(index, **settings):
+        response = await async_client.patch(f"/api/accounts/{ids[index]}", json=settings)
+        assert response.status_code == 200, response.text
+
+    await patch(0, allowedModels=["gpt-5.4-mini"])
+    await patch(1, allowedModels=[" gpt-5.4 ", "gpt-5.4"], securityWorkAuthorized=True)
+    await patch(1, securityWorkAuthorized=False)
+    listed = (await async_client.get("/api/accounts")).json()["accounts"]
+    assert {a["accountId"]: a["allowedModels"] for a in listed} == {ids[0]: ["gpt-5.4-mini"], ids[1]: ["gpt-5.4"]}
+
+    dispatched = []
+
+    async def fake_stream(payload, headers, access_token, account_id, **kwargs):
+        dispatched.append(account_id)
+        yield 'data: {"type":"response.completed","response":{"id":"resp_ok","status":"completed","output":[]}}\n\n'
+
+    monkeypatch.setattr(proxy_module, "core_stream_responses", fake_stream)
+
+    async def send(model):
+        response = await async_client.post(
+            "/backend-api/codex/responses", json={"model": model, "instructions": "", "input": [], "stream": True}
+        )
+        assert response.status_code == 200
+        return _extract_first_event(response.text.splitlines())
+
+    assert (await send("gpt-5.4-high"))["type"] == "response.completed"
+    assert dispatched == ["model_b"]
+    assert (await send("custom-model"))["type"] == "response.failed"
+    assert dispatched == ["model_b"]
+    await patch(0, allowedModels=None)
+    assert (await send("custom-model"))["type"] == "response.completed"
+    assert dispatched == ["model_b", "model_a"]
+
+
+@pytest.mark.asyncio
 async def test_backend_responses_prohibits_fast_model_alias_priority_tier(async_client, monkeypatch):
     raw_account_id = "acc_prohibit_fast_mode"
     auth_json = _make_auth_json(raw_account_id, "prohibit-fast-mode@example.com")

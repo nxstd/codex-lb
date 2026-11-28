@@ -191,7 +191,7 @@ def images_generation_to_responses_request(
         input_fidelity=None,
         streaming=streaming,
     )
-    return ResponsesRequest.model_validate(
+    request = ResponsesRequest.model_validate(
         {
             "model": host_model,
             "instructions": _IMAGE_GENERATION_INSTRUCTIONS,
@@ -206,6 +206,8 @@ def images_generation_to_responses_request(
             "store": False,
         }
     )
+    request._codex_lb_account_policy_model = payload.model
+    return request
 
 
 def images_edit_to_responses_request(
@@ -257,7 +259,7 @@ def images_edit_to_responses_request(
         streaming=streaming,
         is_edit=True,
     )
-    return ResponsesRequest.model_validate(
+    request = ResponsesRequest.model_validate(
         {
             "model": host_model,
             "instructions": _IMAGE_GENERATION_INSTRUCTIONS,
@@ -276,6 +278,8 @@ def images_edit_to_responses_request(
             "store": False,
         }
     )
+    request._codex_lb_account_policy_model = payload.model
+    return request
 
 
 # ---------------------------------------------------------------------------

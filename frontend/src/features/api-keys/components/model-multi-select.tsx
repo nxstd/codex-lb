@@ -18,12 +18,14 @@ export type ModelMultiSelectProps = {
   value: string[];
   onChange: (value: string[]) => void;
   placeholder?: string;
+  disabled?: boolean;
 };
 
 export function ModelMultiSelect({
   value,
   onChange,
   placeholder,
+  disabled = false,
 }: ModelMultiSelectProps) {
   const { t } = useTranslation();
   const placeholderLabel = placeholder ?? t("apiKeys.modelSelect.all");
@@ -73,7 +75,7 @@ export function ModelMultiSelect({
             type="button"
             variant="outline"
             className="w-full justify-between font-normal"
-            disabled={isLoading}
+            disabled={disabled || isLoading}
           >
             <span className="truncate text-left">{isLoading ? t("apiKeys.modelSelect.loading") : label}</span>
             <ChevronsUpDown className="ml-1 size-4 shrink-0 opacity-50" />
@@ -92,6 +94,7 @@ export function ModelMultiSelect({
           </div>
           <DropdownMenuSeparator />
           <DropdownMenuCheckboxItem
+            disabled={disabled}
             checked={value.length === 0}
             onCheckedChange={selectAll}
             onSelect={(e) => e.preventDefault()}
@@ -102,6 +105,7 @@ export function ModelMultiSelect({
           {filtered.map((model) => (
             <DropdownMenuCheckboxItem
               key={model.id}
+              disabled={disabled}
               checked={selectedSet.has(model.id)}
               onCheckedChange={() => toggle(model.id)}
               onSelect={(e) => e.preventDefault()}
@@ -123,6 +127,8 @@ export function ModelMultiSelect({
               <button
                 type="button"
                 className="hover:text-foreground ml-0.5"
+                disabled={disabled}
+                aria-label={t("apiKeys.modelSelect.remove", { model: modelId })}
                 onClick={() => remove(modelId)}
               >
                 <X className="size-3" />

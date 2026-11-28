@@ -67,9 +67,11 @@ from app.modules.limit_warmup.repository import LimitWarmupRepository
 from app.modules.proxy.account_cache import (
     clear_account_routing_unavailable,
     get_account_selection_cache,
+    get_routing_availability_cache,
     mark_account_routing_unavailable,
     propagate_account_routing_change,
 )
+from app.modules.proxy.request_policy import model_is_allowed
 from app.modules.rate_limit_reset_credits.store import get_rate_limit_reset_credits_store
 from app.modules.usage.additional_quota_keys import (
     get_additional_display_label_for_quota_key,
@@ -634,12 +636,21 @@ class AccountsService:
             await propagate_account_routing_change()
         return result
 
-    async def update_account(self, account_id: str, *, security_work_authorized: bool | None = None) -> bool:
-        result = False
-        if security_work_authorized is not None:
-            result = await self._repo.update_security_work_authorized(account_id, security_work_authorized)
+    async def update_account(
+        self, account_id: str, *, security_work_authorized: bool | None = None, allowed_models: list[str] | None = None
+    ) -> bool:
+        if security_work_authorized is None and allowed_models is None:
+            return False
+        if allowed_models is not None:
+            allowed_models = list(dict.fromkeys(model.strip() for model in allowed_models if model.strip()))
+        result = await self._repo.update_settings(
+            account_id, security_work_authorized=security_work_authorized, allowed_models=allowed_models
+        )
         if result:
             get_account_selection_cache().invalidate()
+            if allowed_models is not None:
+                await get_routing_availability_cache().refresh_from_db()
+                await propagate_account_routing_change()
         return result
 
     async def set_limit_warmup_enabled(self, account_id: str, enabled: bool) -> bool:
@@ -701,6 +712,9 @@ class AccountsService:
         if account.status in (AccountStatus.PAUSED, AccountStatus.DEACTIVATED):
             raise AccountNotProbableError(f"Account is {account.status.value} and cannot be probed")
 
+        probe_model = model or resolve_default_host_model()
+        if not model_is_allowed(account.allowed_models, probe_model):
+            raise AccountNotProbableError(f"Model '{probe_model}' is not allowed for this account")
         primary_before, secondary_before = await self._latest_usage_percents(account_id)
         status_before = account.status.value
 
@@ -709,7 +723,6 @@ class AccountsService:
             probe_account = await self._auth_manager.ensure_fresh(account, force=False)
 
         access_token = self._encryptor.decrypt(probe_account.access_token_encrypted)
-        probe_model = model or resolve_default_host_model()
         probe_status = await self._send_probe_request(
             access_token=access_token,
             chatgpt_account_id=probe_account.chatgpt_account_id,

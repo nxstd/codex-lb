@@ -3379,3 +3379,35 @@ async def test_bridge_continuity_abandonment_migration_upgrade_and_downgrade(tmp
 
 
 # end bridge continuity abandonment
+
+
+def test_account_allowed_models_migration_preserves_existing_accounts(tmp_path):
+    from alembic import command
+    from sqlalchemy import create_engine, inspect
+
+    from app.db.migrate import _build_alembic_config
+
+    path = tmp_path / "account-models.sqlite"
+    url = f"sqlite+aiosqlite:///{path}"
+    parent = "20260918_000000_merge_scim_and_overflow_heads"
+    revision = "20261128_000000_add_account_allowed_models"
+    run_upgrade(url, parent, bootstrap_legacy=False)
+    engine = create_engine(f"sqlite:///{path}")
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("""INSERT INTO accounts (id, email, plan_type, access_token_encrypted,
+                refresh_token_encrypted, id_token_encrypted, last_refresh, status, codex_installation_id)
+                VALUES ('existing', 'e@example.com', 'plus', X'01', X'02', X'03',
+                        CURRENT_TIMESTAMP, 'active', 'test-installation')""")
+            )
+        for _ in range(2):
+            run_upgrade(url, revision, bootstrap_legacy=False)
+            with engine.connect() as conn:
+                assert (
+                    conn.execute(text("SELECT allowed_models FROM accounts WHERE id='existing'")).scalar_one() is None
+                )
+            command.downgrade(_build_alembic_config(url), parent)
+            assert "allowed_models" not in {c["name"] for c in inspect(engine).get_columns("accounts")}
+    finally:
+        engine.dispose()

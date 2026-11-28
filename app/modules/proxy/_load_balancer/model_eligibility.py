@@ -103,21 +103,6 @@ def _filter_accounts_for_model_with_catalog_evidence(
     )
 
 
-def _filter_accounts_for_model(
-    accounts: list[Account],
-    model: str,
-    *,
-    registry: ModelRegistry,
-    service_tier: str | None = None,
-) -> list[Account]:
-    return _filter_accounts_for_model_with_catalog_evidence(
-        accounts,
-        model,
-        registry=registry,
-        service_tier=service_tier,
-    ).accounts
-
-
 def _gated_limit_name_for_model(model: str | None) -> str | None:
     return get_additional_quota_key_for_model_id(model)
 

@@ -2,7 +2,9 @@
 
 ## Purpose
 Governs the GitHub workflow that keeps the beta release PR in sync with the release-please train. When the train moves before a beta PR merges, older automation-created beta PRs must be closed and their branches removed so a stale PR cannot be merged, while manual, protected, and current beta PRs are preserved and newly created beta PRs carry a changelog consistent with the stable release PR.
+
 ## Requirements
+
 ### Requirement: Superseded beta release PR cleanup
 
 The beta release sync workflow SHALL close open automation-managed beta release PRs that no longer match the current beta release branch.
@@ -61,3 +63,11 @@ The beta release sync workflow SHALL include a generated changelog section in th
 - **THEN** the PR body includes a `Changes since v1.20.0-beta.2` section
 - **AND** the section lists the releasable Conventional Commit subjects included in that beta PR
 
+### Requirement: Patch branch container image
+
+A push to the account-model-allowlists feature branch SHALL publish the repository Dockerfile to its GHCR package with a dedicated patch tag and a commit-specific tag.
+
+#### Scenario: Patch branch advances
+
+- **WHEN** a commit is pushed to `feature/account-model-allowlists`
+- **THEN** the workflow publishes the resulting image as `account-model-allowlists` and with a tag identifying the commit

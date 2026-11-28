@@ -1742,6 +1742,7 @@ class ProxyService(
         prefer_earlier_reset_window: ResetPreferenceWindow = "secondary",
         routing_strategy: RoutingStrategy = "capacity_weighted",
         model: str | None = None,
+        account_policy_model: str | None = None,
         service_tier: str | None = None,
         additional_limit_name: str | None = None,
         exclude_account_ids: Collection[str] | None = None,
@@ -1755,6 +1756,9 @@ class ProxyService(
         traffic_class: TrafficClass = TRAFFIC_CLASS_FOREGROUND,
         redact_sensitive_details: bool = False,
     ) -> AccountSelection:
+        model_scope = dict(model=model, service_tier=service_tier, additional_limit_name=additional_limit_name)
+        if account_policy_model is not None:
+            model_scope["account_policy_model"] = account_policy_model
         remaining_budget = self._remaining_budget_seconds(deadline)
         if remaining_budget <= 0:
             logger.warning(
@@ -1906,9 +1910,7 @@ class ProxyService(
                         relative_availability_power=_relative_availability_power(settings),
                         relative_availability_top_k=_relative_availability_top_k(settings),
                         routing_tunables=routing_tunables,
-                        model=model,
-                        service_tier=service_tier,
-                        additional_limit_name=additional_limit_name,
+                        **model_scope,
                         account_ids=(
                             {single_account_routing_id}
                             if required_continuity and single_account_routing_id is not None
@@ -1975,9 +1977,7 @@ class ProxyService(
                     routing_strategy=routing_strategy,
                     relative_availability_power=_relative_availability_power(settings),
                     relative_availability_top_k=_relative_availability_top_k(settings),
-                    model=model,
-                    service_tier=service_tier,
-                    additional_limit_name=additional_limit_name,
+                    **model_scope,
                     account_ids=scoped_account_ids,
                     required_account_id=single_account_routing_id,
                     exclude_account_ids=excluded_account_ids_set,

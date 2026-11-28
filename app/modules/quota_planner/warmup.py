@@ -30,6 +30,7 @@ from app.modules.api_keys.service import (
     ApiKeyRequestUsageBudget,
     ApiKeysService,
 )
+from app.modules.proxy.request_policy import model_is_allowed
 from app.modules.request_logs.repository import RequestLogsRepository
 from app.modules.usage.repository import UsageRepository
 from app.modules.usage.updater import UsageUpdater
@@ -525,6 +526,8 @@ class QuotaWarmupService:
     ) -> tuple[bool, str]:
         if account is None:
             return False, "account_not_found"
+        if not model_is_allowed(account.allowed_models, model):
+            return False, "account_model_not_allowed"
         if settings.mode == "off":
             return False, "planner_off"
         if settings.mode == "shadow":

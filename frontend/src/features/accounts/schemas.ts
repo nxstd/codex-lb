@@ -77,6 +77,7 @@ export const AccountSummarySchema = z.object({
   planType: z.string(),
   routingPolicy: z.enum(["normal", "burn_first", "preserve"]).optional(),
   status: z.string(),
+  allowedModels: z.array(z.string()).nullable().optional(),
   securityWorkAuthorized: z.boolean().optional(),
   usage: AccountUsageSchema.nullable().optional(),
   resetAtPrimary: z.iso.datetime({ offset: true }).nullable().optional(),
@@ -264,6 +265,7 @@ export const AccountRoutingPolicyUpdateResponseSchema = z.object({
 });
 
 export const AccountUpdateRequestSchema = z.object({
+  allowedModels: z.array(z.string()).nullable().optional(),
   securityWorkAuthorized: z.boolean().optional(),
 });
 

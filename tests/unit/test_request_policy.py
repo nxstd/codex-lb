@@ -14,6 +14,7 @@ from app.modules.api_keys.service import ApiKeyData
 from app.modules.proxy.request_policy import (
     apply_api_key_enforcement,
     apply_api_key_enforcement_to_chat_payload,
+    model_is_allowed,
     normalize_source_reasoning_aliases,
     responses_source_route_excluded,
     validate_model_access,
@@ -998,3 +999,10 @@ def test_source_route_excluded_raises_for_malformed_compaction_trigger() -> None
 
     with pytest.raises(ClientPayloadError):
         responses_source_route_excluded(request)
+
+
+def test_account_model_allowlist_matches_api_key_aliases_and_unrestricted_default():
+    assert model_is_allowed(None, "custom")
+    assert model_is_allowed([], "custom")
+    assert model_is_allowed(["gpt-5.4"], "gpt-5.4-xhigh-fast")
+    assert not model_is_allowed(["gpt-5.4"], "gpt-5.4-mini")

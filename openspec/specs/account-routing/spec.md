@@ -2,7 +2,9 @@
 
 ## Purpose
 Defines how the proxy chooses which account serves a request and how upstream feedback changes that choice. It covers the selection strategies operators can pick (relative availability, sequential and reset drain, single-account, manual and additional-quota policies, reset-window preference), how rate-limit, overload, and error signals scope penalties to the responsible account, and which of those signals must be shared across replicas versus kept replica-local. The goal is to spend pooled quota deliberately while never leaving a request routed to an account that cannot serve it.
+
 ## Requirements
+
 ### Requirement: Relative availability routing
 
 The proxy account selector SHALL support a `relative_availability` routing strategy. The strategy SHALL evaluate only accounts that have passed the existing eligibility, health-tier, model-plan, quota, cooldown, circuit-breaker, and budget-safety gates. Re-authentication-required accounts SHALL be treated as hard-blocked routing candidates, the same as paused and deactivated accounts. For each candidate, it SHALL compute a raw score from remaining secondary-window credits divided by seconds until the secondary-window reset, using bounded fallbacks for unknown or near-immediate reset times, and SHALL select from the highest weighted candidates according to the configured power and top-K cutoff.
@@ -1231,3 +1233,19 @@ When upstream answers a stream dispatch for a selected account with HTTP 429 who
 - **THEN** the burst cooldown for account A is engaged immediately, before the replacement dispatch or backoff wait
 - **AND** the deferred transient penalty, written after settlement, does not extend the cooldown deadline
 
+### Requirement: Account model allowlists
+
+The dashboard SHALL let an operator select allowed models for each account using the API key model picker. An unset or empty selection SHALL allow every model otherwise eligible for that account. The proxy SHALL apply the account restriction in addition to API key, plan and ownership constraints, including retries and new turns on reused connections.
+
+#### Scenario: Only one account allows a model
+
+- **GIVEN** account A allows only model X and account B allows model Y
+- **WHEN** an eligible API key requests Y
+- **THEN** only B may receive the request
+- **AND** a request bound exclusively to A fails before upstream dispatch
+
+#### Scenario: Operator clears a restriction
+
+- **WHEN** the operator clears the selected models and saves
+- **THEN** the account can again receive requests for any otherwise eligible model
+- **AND** editing another account setting preserves its model selection

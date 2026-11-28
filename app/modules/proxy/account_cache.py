@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from app.modules.proxy.load_balancer import SelectionInputs
 
 _AssignedAccountsKey = tuple[str, ...] | None
-_CacheKey = tuple[str | None, str | None, str | None, str, _AssignedAccountsKey]
+_CacheKey = tuple[str | None, str | None, str | None, str | None, str, _AssignedAccountsKey]
 
 
 @dataclass(slots=True)
@@ -48,7 +48,7 @@ class AccountSelectionCache:
     def generation(self) -> int:
         return self._generation
 
-    async def get(self, key: _CacheKey = (None, None, None, "", None)) -> SelectionInputs | None:
+    async def get(self, key: _CacheKey = (None, None, None, None, "", None)) -> SelectionInputs | None:
         if self._ttl_seconds == 0:
             return None
         entry = self._cache.get(key)
@@ -61,7 +61,7 @@ class AccountSelectionCache:
     async def set(
         self,
         data: SelectionInputs,
-        key: _CacheKey = (None, None, None, "", None),
+        key: _CacheKey = (None, None, None, None, "", None),
         *,
         generation: int | None = None,
     ) -> None:
@@ -113,6 +113,8 @@ class RoutingAvailabilityCache:
 
     def __init__(self, session_factory: Callable[[], AsyncSession] | None = None) -> None:
         self._session_factory = session_factory
+        self._model_policies: dict[str, list[str] | None] = {}
+        self._refresh_lock = anyio.Lock()
         self._snapshot: dict[str, AccountStatus] | None = None
         self._local_marks: set[str] = set()
 
@@ -139,7 +141,14 @@ class RoutingAvailabilityCache:
         status = snapshot.get(account_id)
         return status is None or status in _ROUTING_UNAVAILABLE_STATUSES
 
+    def allowed_models_for(self, account: Account) -> list[str] | None:
+        return self._model_policies.get(account.id, account.allowed_models)
+
     async def refresh_from_db(self) -> None:
+        async with self._refresh_lock:
+            await self._refresh_snapshot()
+
+    async def _refresh_snapshot(self) -> None:
         """Rebuild the snapshot from committed account statuses.
 
         Local overlay marks whose committed status became routable again are dropped —
@@ -161,10 +170,13 @@ class RoutingAvailabilityCache:
         factory = self._session_factory or SessionLocal
         session = factory()
         try:
-            result = await session.execute(select(Account.id, Account.status))
-            snapshot: dict[str, AccountStatus] = {account_id: status for account_id, status in result.all()}
+            result = await session.execute(select(Account.id, Account.status, Account.allowed_models))
+            rows = result.all()
+            snapshot = {account_id: status for account_id, status, _ in rows}
+            model_policies = {account_id: models for account_id, _, models in rows}
         finally:
             await close_session(session)
+        self._model_policies = model_policies
         self._snapshot = snapshot
         self._local_marks = {
             account_id
@@ -178,6 +190,7 @@ class RoutingAvailabilityCache:
         """Drop all state (snapshot back to unseeded). Test isolation helper."""
         self._snapshot = None
         self._local_marks.clear()
+        self._model_policies.clear()
 
 
 _account_selection_cache = AccountSelectionCache()

@@ -269,12 +269,17 @@ async def update_account(
     principal: DashboardPrincipal = Depends(require_dashboard_permission(Permission.ACCOUNTS_WRITE)),
     context: AccountsContext = Depends(get_accounts_context),
 ) -> AccountUpdateResponse:
-    changed_fields = [field for field, value in payload.model_dump(exclude_unset=True).items() if value is not None]
+    changed_fields = [
+        field
+        for field, value in payload.model_dump(exclude_unset=True).items()
+        if value is not None or field == "allowed_models"
+    ]
     if not changed_fields:
         raise DashboardBadRequestError("No supported account fields to update", code="empty_account_update")
     success = await context.service.update_account(
         account_id,
         security_work_authorized=payload.security_work_authorized,
+        allowed_models=(payload.allowed_models or []) if "allowed_models" in changed_fields else None,
     )
     if not success:
         raise DashboardNotFoundError("Account not found", code="account_not_found")

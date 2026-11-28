@@ -119,14 +119,15 @@ def resolve_wire_reasoning_effort(effort: str) -> str:
     return _REASONING_EFFORT_WIRE_ALIASES.get(effort.strip().lower(), effort)
 
 
-def validate_model_access(api_key: ApiKeyData | None, model: str | None) -> None:
-    if api_key is None:
-        return
-    if not api_key.allowed_models:
-        return
-    allowed_models = {resolve_model_alias(allowed_model) for allowed_model in api_key.allowed_models}
+def model_is_allowed(allowed_models: list[str] | None, model: str | None) -> bool:
+    if not allowed_models or model is None:
+        return True
     effective_model = resolve_model_alias(model)
-    if model is None or effective_model in allowed_models:
+    return any(resolve_model_alias(allowed) == effective_model for allowed in allowed_models)
+
+
+def validate_model_access(api_key: ApiKeyData | None, model: str | None) -> None:
+    if api_key is None or model_is_allowed(api_key.allowed_models, model):
         return
     raise ProxyModelNotAllowed(f"This API key does not have access to model '{model}'")
 

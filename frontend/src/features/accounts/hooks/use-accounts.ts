@@ -212,11 +212,12 @@ export function useAccountMutations() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ accountId, securityWorkAuthorized }: { accountId: string; securityWorkAuthorized: boolean }) =>
-      updateAccount(accountId, { securityWorkAuthorized }),
+    mutationFn: ({ accountId, ...settings }: { accountId: string } & (
+      { securityWorkAuthorized: boolean } | { allowedModels: string[] | null }
+    )) => updateAccount(accountId, settings),
     onSuccess: () => {
       toast.success(t("accounts.toasts.updated"));
-      void invalidateAccountRelatedQueries(queryClient);
+      return invalidateAccountRelatedQueries(queryClient);
     },
     onError: (error: Error) => {
       toast.error(error.message || t("accounts.toasts.updateFailed"));

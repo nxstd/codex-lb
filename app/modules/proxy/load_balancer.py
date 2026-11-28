@@ -84,9 +84,6 @@ from app.modules.proxy._load_balancer.model_eligibility import (
     _normalize_model_id,  # noqa: F401
 )
 from app.modules.proxy._load_balancer.model_eligibility import (
-    _filter_accounts_for_model as _filter_accounts_for_model_impl,
-)
-from app.modules.proxy._load_balancer.model_eligibility import (
     _filter_accounts_for_model_with_catalog_evidence as _filter_accounts_for_model_with_catalog_evidence_impl,
 )
 from app.modules.proxy._load_balancer.model_eligibility import (
@@ -168,6 +165,7 @@ from app.modules.proxy.fair_share import (
     evaluate_stream_fair_share,
 )
 from app.modules.proxy.repo_bundle import ProxyRepoFactory, ProxyRepositories
+from app.modules.proxy.request_policy import model_is_allowed
 from app.modules.quota_planner.logic import PlannerSettings
 from app.modules.usage.additional_quota_keys import (
     canonicalize_additional_quota_key,
@@ -588,6 +586,7 @@ class LoadBalancer:
         relative_availability_power: float = 2.0,
         relative_availability_top_k: int = 5,
         model: str | None = None,
+        account_policy_model: str | None = None,
         service_tier: str | None = None,
         additional_limit_name: str | None = None,
         account_ids: Collection[str] | None = None,
@@ -631,6 +630,7 @@ class LoadBalancer:
                 service_tier=service_tier,
                 additional_limit_name=additional_limit_name,
                 account_ids=scoped_account_ids,
+                **({"account_policy_model": account_policy_model} if account_policy_model is not None else {}),
             )
             if require_security_work_authorized:
                 # Ownership scope and routing availability are separate. Even
@@ -1169,6 +1169,7 @@ class LoadBalancer:
         self,
         *,
         model: str | None,
+        account_policy_model: str | None = None,
         service_tier: str | None = None,
         additional_limit_name: str | None = None,
         account_ids: Collection[str] | None = None,
@@ -1185,6 +1186,7 @@ class LoadBalancer:
         )
         cache_key = (
             model,
+            account_policy_model,
             service_tier,
             additional_limit_name,
             additional_quota_routing_policies_cache_key,
@@ -1254,6 +1256,11 @@ class LoadBalancer:
                 # may own account-scoped upstream state. Capture this pool
                 # before PAUSED/DEACTIVATED/etc. can manufacture uniqueness.
                 continuity_owner_candidates = scoped_accounts
+            policy_model = account_policy_model or model
+            if policy_model:
+                # Keep potential continuity owners intact. An operator's edit
+                # cannot prove which account owns an existing conversation.
+                accounts = [account for account in accounts if model_is_allowed(account.allowed_models, policy_model)]
             if model and not accounts:
                 if not all_accounts:
                     selection_inputs = _SelectionInputs(
@@ -2915,12 +2922,7 @@ def _filter_accounts_for_model(
     *,
     service_tier: str | None = None,
 ) -> list[Account]:
-    return _filter_accounts_for_model_impl(
-        accounts,
-        model,
-        registry=get_model_registry(),
-        service_tier=service_tier,
-    )
+    return _filter_accounts_for_model_with_catalog_evidence(accounts, model, service_tier=service_tier).accounts
 
 
 def _filter_accounts_for_model_with_catalog_evidence(

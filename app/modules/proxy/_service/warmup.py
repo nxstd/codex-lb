@@ -33,6 +33,7 @@ from app.modules.proxy._service.support import _call_with_supported_optional_kwa
 from app.modules.proxy.helpers import _header_account_id, _normalize_error_code, _parse_openai_error
 from app.modules.proxy.request_policy import (
     apply_prohibit_fast_mode,
+    model_is_allowed,
     normalize_upstream_model_alias,
     validate_model_access,
 )
@@ -129,6 +130,7 @@ class _WarmupAccountSnapshot:
     deactivation_reason: str | None
     reset_at: int | None
     blocked_at: int | None
+    allowed_models: list[str] | None = None
 
 
 def _is_warmup_usage_eligible(entry: _WarmupUsageSnapshot | None) -> bool:
@@ -153,6 +155,7 @@ def _snapshot_warmup_account(account: Account) -> _WarmupAccountSnapshot:
         deactivation_reason=account.deactivation_reason,
         reset_at=account.reset_at,
         blocked_at=account.blocked_at,
+        allowed_models=account.allowed_models,
     )
 
 
@@ -170,6 +173,7 @@ def _materialize_warmup_account(account: _WarmupAccountSnapshot) -> Account:
         deactivation_reason=account.deactivation_reason,
         reset_at=account.reset_at,
         blocked_at=account.blocked_at,
+        allowed_models=account.allowed_models,
     )
 
 
@@ -316,6 +320,13 @@ class _WarmupMixin:
         useragent, useragent_group, conversation_id = _request_log_client_fields(headers)
         live_account = _materialize_warmup_account(account)
         request_id = str(uuid4())
+        if not model_is_allowed(account.allowed_models, warmup_model):
+            return _WarmupSubmitResult(
+                False,
+                request_id,
+                "account_model_not_allowed",
+                f"Model '{warmup_model}' is not allowed for this account",
+            )
         upstream_headers = {
             key: value for key, value in headers.items() if key.lower() not in {"x-request-id", "request-id"}
         }
